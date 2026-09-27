@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { mealTypeFromHour, sumItems, goalProgress, scaleFoodItem } from '@/lib/nutrition'
+import { mealTypeFromHour, pickMealType, sumItems, goalProgress, scaleFoodItem } from '@/lib/nutrition'
 
 describe('mealTypeFromHour', () => {
   test('maps the day onto four meal slots', () => {
@@ -12,6 +12,16 @@ describe('mealTypeFromHour', () => {
     expect(mealTypeFromHour(11)).toBe('lunch')
     expect(mealTypeFromHour(16)).toBe('dinner')
     expect(mealTypeFromHour(0)).toBe('breakfast')
+  })
+})
+
+describe('pickMealType', () => {
+  test('uses a valid history-aware default', () => {
+    expect(pickMealType('snack', 16)).toBe('snack')
+  })
+
+  test.each([null, undefined, 'brunch', 42])('falls back to the clock for %s', (value) => {
+    expect(pickMealType(value, 16)).toBe('dinner')
   })
 })
 

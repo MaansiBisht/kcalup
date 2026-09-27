@@ -11,6 +11,12 @@ export function mealTypeFromHour(hour: number): MealType {
   return 'snack'
 }
 
+export function pickMealType(historyDefault: unknown, hour: number): MealType {
+  return MEAL_TYPES.includes(historyDefault as MealType)
+    ? (historyDefault as MealType)
+    : mealTypeFromHour(hour)
+}
+
 export type Totals = { calories: number; protein_g: number; carbs_g: number; fat_g: number }
 
 export function scaleFoodItem(item: FoodItem, factor: number): FoodItem {

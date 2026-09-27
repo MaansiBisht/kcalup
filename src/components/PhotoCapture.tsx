@@ -6,7 +6,7 @@ import { supabaseBrowser } from '@/lib/supabase-browser'
 import { validateImage, downscaleImage, ACCEPTED_TYPES } from '@/lib/image'
 import { MEAL_IMAGES_BUCKET, mealImageKey } from '@/lib/storage'
 import { parseAnalysisPayload, MAX_NOTE_LENGTH, type FoodItem } from '@/lib/analysis'
-import { mealTypeFromHour, type MealType } from '@/lib/nutrition'
+import { mealTypeFromHour, pickMealType, type MealType } from '@/lib/nutrition'
 import { hourIn } from '@/lib/date'
 import { ReviewSheet, BLANK_ITEM } from './ReviewSheet'
 import { CAMERA_INPUT_ID } from './camera-input-id'
@@ -19,6 +19,8 @@ export function PhotoCapture({ timezone }: { timezone: string }) {
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const captureRef = useRef<HTMLButtonElement>(null)
+  const mealTypeRequestRef = useRef(0)
+  const mealTypePickedRef = useRef(false)
 
   const [stage, setStage] = useState<Stage>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -81,6 +83,15 @@ export function PhotoCapture({ timezone }: { timezone: string }) {
     [],
   )
 
+  const requestMealType = useCallback(async (hour: number): Promise<MealType> => {
+    try {
+      const { data } = await supabaseBrowser().rpc('meal_type_default', { p_hour: hour })
+      return pickMealType(data, hour)
+    } catch {
+      return mealTypeFromHour(hour)
+    }
+  }, [])
+
   const analyze = useCallback(
     async (file: File) => {
       setError(null)
@@ -108,10 +119,16 @@ export function PhotoCapture({ timezone }: { timezone: string }) {
         }
 
         setStage('analyzing')
-        const nextItems = await requestAnalysis(key, note)
+        const hour = hourIn(timezone)
+        const [nextItems, nextMealType] = await Promise.all([
+          requestAnalysis(key, note),
+          requestMealType(hour),
+        ])
 
+        mealTypeRequestRef.current += 1
+        mealTypePickedRef.current = false
         setItems(nextItems)
-        setMealType(mealTypeFromHour(hourIn(timezone)))
+        setMealType(nextMealType)
         setStage('review')
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Something went wrong.')
@@ -119,7 +136,7 @@ export function PhotoCapture({ timezone }: { timezone: string }) {
         setStage('describe')
       }
     },
-    [timezone, note, imageKey, requestAnalysis],
+    [timezone, note, imageKey, requestAnalysis, requestMealType],
   )
 
   /**
@@ -129,11 +146,20 @@ export function PhotoCapture({ timezone }: { timezone: string }) {
    * nothing could reach it without a photo first.
    */
   function startManual() {
+    const hour = hourIn(timezone)
+    const request = ++mealTypeRequestRef.current
+    mealTypePickedRef.current = false
     setError(null)
     setItems([{ ...BLANK_ITEM }])
     setImageKey(null)
-    setMealType(mealTypeFromHour(hourIn(timezone)))
+    setMealType(mealTypeFromHour(hour))
     setStage('review')
+
+    void requestMealType(hour).then((nextMealType) => {
+      if (mealTypeRequestRef.current === request && !mealTypePickedRef.current) {
+        setMealType(nextMealType)
+      }
+    })
   }
 
   function reset() {
@@ -285,7 +311,10 @@ export function PhotoCapture({ timezone }: { timezone: string }) {
           imageKey={imageKey}
           manual={imageKey === null}
           mealType={mealType}
-          onMealType={setMealType}
+          onMealType={(nextMealType) => {
+            mealTypePickedRef.current = true
+            setMealType(nextMealType)
+          }}
           note={note}
           onNote={setNote}
           onReanalyze={
