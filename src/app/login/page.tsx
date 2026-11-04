@@ -107,7 +107,7 @@ function LoginForm() {
       </h1>
       <p className="mt-2 text-sm text-muted">Photo to calories in seconds.</p>
 
-      <form onSubmit={submit} className="mt-8 space-y-3">
+      <form method="post" onSubmit={submit} className="mt-8 space-y-3">
         {mode === 'signup' && (
           <Field label="Name" value={name} onChange={setName} type="text" autoComplete="name" />
         )}
