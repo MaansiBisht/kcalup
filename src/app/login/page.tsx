@@ -62,7 +62,7 @@ function LoginForm() {
     if (mode === 'reset') {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
         // Same exchange the signup link needs — the code is useless without it.
-        redirectTo: `${window.location.origin}/auth/callback?next=/account`,
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
       })
       setBusy(false)
       if (resetError) return setError(resetError.message)
